@@ -30,15 +30,22 @@ const mapa=`<svg class="pista" viewBox="0 0 360 200" role="img" aria-label="Posi
 return h.replace('<section>',mapa+'<section>')};
 let volta=-1,inicio=0;setInterval(()=>{const path=document.getElementById('traco');if(!path||!S?.race)return;if(S.race.lap!==volta){volta=S.race.lap;inicio=Date.now()}
 const L=path.getTotalLength(),f=S.phase==='race'?(Date.now()-inicio)/1200:0;document.querySelectorAll('.carro').forEach(g=>{const q=path.getPointAtLength((((f-Math.min(.9,g.dataset.g/25))%1+1)%1)*L);g.setAttribute('transform',`translate(${q.x} ${q.y})`)})},80);
-// Hall da fama (neste aparelho)
-const hall=()=>{try{return JSON.parse(localStorage['ra-hall'])||[]}catch(e){return[]}};
-function registrar(){const id=room+JSON.stringify(S.players.map(p=>[p.pts,p.team.d0?.n])),h=hall();if(h.some(x=>x.id===id))return;h.unshift({id,c:S.champion,cls:S.cls,dia:new Date().toLocaleDateString('pt-BR'),deal:S.deal});try{localStorage['ra-hall']=JSON.stringify(h.slice(0,50))}catch(e){}}
-const fama=()=>{const h=hall(),n={};h.forEach(x=>n[x.c]=(n[x.c]||0)+1);return`<div class="bug"><b>Hall da fama</b></div>${h.length?`<section><h2>Títulos</h2><table>${Object.entries(n).sort((a,b)=>b[1]-a[1]).map(([c,q])=>`<tr><td>${esc(c)}</td><td>${q}</td></tr>`).join('')}</table></section><section><h2>Histórico</h2><table>${h.map(x=>`<tr><td>${esc(x.c)}<br><small>${esc(x.cls)}. Pechincha: ${esc(x.deal)}</small></td><td>${esc(x.dia)}</td></tr>`).join('')}</table></section>`:'<p>Nenhum campeão ainda. Termine um campeonato para aparecer aqui.</p>'}`};
+// Hall da fama compartilhado (Supabase). Só o anfitrião grava, e só campeões humanos.
+const API='https://xqpspqqxzxvspdvctfdb.supabase.co/rest/v1/hall_of_fame',KEY='sb_publishable_wE92B4Lziv9IAlJWKNTz0Q_o4NCwO0M';
+let lista=null,erro=false,enviado='';
+async function registrar(){const p=S.players.find(x=>x.name===S.champion);if(!host||!p||p.bot)return;
+let n=0;for(const c of JSON.stringify(S.players.map(x=>[x.pts,x.team])))n=(n*31+c.charCodeAt(0))>>>0;
+const id=room+'-'+n.toString(36);if(id===enviado)return;enviado=id;
+try{const r=await fetch(API,{method:'POST',headers:{apikey:KEY,'content-type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({id,champion:p.name.slice(0,16),category:S.cls,deal:String(S.deal||'').slice(0,90)})});
+if(!r.ok&&r.status!==409)enviado=''}catch(e){enviado=''}}
+async function carregar(){lista=null;erro=false;try{const r=await fetch(API+'?select=champion,category,deal,created_at&order=created_at.desc&limit=200',{headers:{apikey:KEY}});if(!r.ok)throw 0;lista=await r.json()}catch(e){erro=true}if(aba==='fama')draw()}
+const fama=()=>{const topo='<div class="bug"><b>Hall da fama</b></div>';if(erro)return topo+'<p>Não consegui carregar. Toque em Hall da fama para tentar de novo.</p>';if(!lista)return topo+'<p>Carregando…</p>';if(!lista.length)return topo+'<p>Nenhum campeão ainda. Vença um campeonato para aparecer aqui.</p>';
+const n={};lista.forEach(x=>n[x.champion]=(n[x.champion]||0)+1);return topo+`<section><h2>Títulos</h2><table>${Object.entries(n).sort((a,b)=>b[1]-a[1]).map(([c,q])=>`<tr><td>${esc(c)}</td><td>${q}</td></tr>`).join('')}</table></section><section><h2>Histórico</h2><table>${lista.map(x=>`<tr><td>${esc(x.champion)}<br><small>${esc(x.category)}. Pechincha: ${esc(x.deal)}</small></td><td>${esc(new Date(x.created_at).toLocaleDateString('pt-BR'))}</td></tr>`).join('')}</table></section>`};
 let aba='';const desenhar=draw;draw=()=>{desenhar();
 document.documentElement.style.setProperty('--acc',COR[Engine.kindOf((S||D).cls)]||'#e10600');
 if(S?.phase==='end')registrar();
 if(aba==='fama')$.innerHTML=fama();else if(aba==='garagem'&&S)$.innerHTML=garagem();
 const b=(k,l)=>`<button data-aba="${k}" class="${aba===k?'on':''}">${l}</button>`;
 $.insertAdjacentHTML('beforeend',`<nav>${b('',S?'Ao vivo':'Início')}${S?b('garagem','Garagem'):''}${b('fama','Hall da fama')}</nav>`)};
-const clicar=$.onclick;$.onclick=e=>{const k=e.target.dataset.aba;if(k!==undefined){aba=k;return draw()}if(e.target.dataset.a){aba='';clicar(e)}};
+const clicar=$.onclick;$.onclick=e=>{const k=e.target.dataset.aba;if(k!==undefined){aba=k;if(k==='fama')carregar();return draw()}if(e.target.dataset.a){aba='';clicar(e)}};
 draw()})();
