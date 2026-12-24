@@ -8,7 +8,7 @@ Leilão de automobilismo com corrida simulada e salas online (Supabase Realtime)
 - `public/js/supabase-room.js`: salas em tempo real
 - `public/js/persist.js`: salvar e retomar a partida
 - `public/js/design.js`: visual de transmissão, garagem, mapa e hall da fama compartilhado
-- `public/js/tracks.js`: traçados (bacinger/f1-circuits, MIT; TUMFTM/racetrack-database, LGPL-3.0)
+- `public/js/tracks.js`: traçados (bacinger/f1-circuits, MIT; TUMFTM/racetrack-database, LGPL-3.0; chendo/opentrackdata, ODbL 1.0)
 - `public/js/extras.js`: convite, VENDIDO e narração
 - `supabase/migrations`: banco
 - `tests`: `npm test`

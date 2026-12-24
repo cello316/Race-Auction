@@ -25,11 +25,25 @@ const top_=p=>limite(p);
 const garagem=()=>{const p=P1(me);if(!p)return'<p>Você ainda não está na sala.</p>';return`<div class="bug"><b>Minha garagem</b><span>$${+p.money}</span></div><h2>${tag(p)}</h2><div class="grade">${slots().map(s=>carta(s.l,p.team[s.k])).join('')}</div>`};
 // Mapa da pista (traçado ilustrativo)
 const TRACOS={O:'M90 30H270A70 70 0 0 1 270 170H90A70 70 0 0 1 90 30Z',P:'M30 160L60 40Q80 20 110 40L190 90L300 30Q340 30 330 70L280 120L330 150Q330 180 290 175L60 180Q30 180 30 160Z',T:'M40 150Q20 110 60 100L110 95Q130 60 90 50Q80 20 130 25L220 35Q250 80 200 90Q180 130 240 120L310 60Q345 70 330 120L290 175L80 180Z',S:'M30 40H150V90H220V30H330V110H270V170H140V130H80V175H30Z'};
+// Carros vistos de cima, apontando para a direita. Silhuetas genéricas por categoria.
+const rodas=(x1,x2,y)=>[x1,x2].map(x=>`<rect x="${x-1.6}" y="${-y-1.2}" width="3.2" height="2.4" rx=".6" fill="#000"/><rect x="${x-1.6}" y="${y-1.2}" width="3.2" height="2.4" rx=".6" fill="#000"/>`).join('');
+const corpo=(d,c,b)=>`<path d="${d}" fill="${c}" stroke="${b}" stroke-width=".8" stroke-linejoin="round"/>`;
+const CARRO={
+formula:(c,b)=>rodas(-4.5,4.5,3.8)+corpo('M-8-3.5H-6V-1.5L-2-2.2H1L8-.8V.8L1 2.2H-2L-6 1.5V3.5H-8Z',c,b)+`<rect x="7" y="-3.6" width="1.6" height="7.2" fill="${c}"/><circle r="1.1" fill="#000"/>`,
+classico:(c,b)=>rodas(-4.5,4.5,3.5)+corpo('M-8-1.5Q-3-3 2-2L9-.8V.8L2 2Q-3 3-8 1.5Z',c,b)+'<circle cx="-1" r="1.2" fill="#000"/>',
+proto:(c,b)=>rodas(-5,5,3.6)+corpo('M-9-4.5H7Q10-4 10-2V2Q10 4 7 4.5H-9Z',c,b)+'<ellipse cx="1" rx="3.5" ry="2" fill="#0b0f17"/><path d="M-9 0H-2" stroke="#000" stroke-width="1"/>',
+gt:(c,b)=>rodas(-5,5,3.6)+corpo('M-8-4H5Q9-3 9 0Q9 3 5 4H-8Z',c,b)+'<path d="M-3-2.6H2Q4 0 2 2.6H-3Z" fill="#0b0f17"/><rect x="-9.5" y="-4.4" width="1.6" height="8.8" fill="#000"/>',
+turismo:(c,b)=>rodas(-5,5,3.8)+corpo('M-9-4H7Q9-4 9-2V2Q9 4 7 4H-9Z',c,b)+'<rect x="-4" y="-2.8" width="7" height="5.6" rx="1" fill="#0b0f17"/><rect x="-2.5" y="-2.8" width="3.5" height="5.6" fill="#fff" opacity=".35"/>'};
+const classe=(k,cls)=>k==='old'?'classico':['f1','indy','fe'].includes(k)?'formula':k==='wec'||k==='imsa'?'proto':['gt','gtd','gtwc','dtm','igtc'].includes(k)?'gt':'turismo';
 const sim=Telas.sim;Telas.sim=()=>{const h=sim(),R=S.race;if(S.phase==='grid'||!R)return h;
-const mapa=`<svg class="pista" viewBox="0 0 360 200" role="img" aria-label="Posições na pista"><title>${esc(R.n)}${globalThis.PISTAS?.[R.n]?'':' (traçado ilustrativo)'}</title><path id="traco" d="${globalThis.PISTAS?.[R.n]||TRACOS[R.y]||TRACOS.T}" fill="none" stroke="#3a465c" stroke-width="14" stroke-linejoin="round"/>${R.cars.map((c,i)=>c.out?'':`<g class="carro" data-g="${+(c.t-R.cars[0].t)}"><circle r="8" fill="${hex(P1(c.id).color)}" stroke="${c.id===me?'#ffd100':'#000'}" stroke-width="2"/><text text-anchor="middle" y="3" font-size="9" fill="#fff">${i+1}</text></g>`).reverse().join('')}</svg>`;
+const trilho=globalThis.PISTAS?.[R.n]||TRACOS[R.y]||TRACOS.T,real=!!globalThis.PISTAS?.[R.n],tipo=classe(Engine.kindOf(S.cls),S.cls);
+const risco=(cor,larg)=>`<path d="${trilho}" fill="none" stroke="${cor}" stroke-width="${larg}" stroke-linejoin="round" stroke-linecap="round"/>`;
+const mapa=`<svg class="pista" viewBox="-8 -8 376 216" role="img" aria-label="Posições na pista"><title>${esc(R.n)}</title>${risco('#c9d2e3',6)}${risco('#2a3346',4)}<path id="traco" d="${trilho}" fill="none"/><line id="linha" x1="0" y1="-6" x2="0" y2="6" stroke="#ffd100" stroke-width="2.5"/>${R.cars.map((c,i)=>c.out?'':`<g class="carro" data-g="${+(c.t-R.cars[0].t)}" data-faixa="${i%2?2.5:-2.5}">${CARRO[tipo](hex(P1(c.id).color),c.id===me?'#ffd100':'#fff')}<text class="num" y="-7" text-anchor="middle" font-size="7" font-weight="800" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke">${i+1}</text></g>`).reverse().join('')}</svg>${real?'':'<small>Traçado ilustrativo</small>'}`;
 return h.replace('<section>',mapa+'<section>')};
 let volta=-1,inicio=0;setInterval(()=>{const path=document.getElementById('traco');if(!path||!S?.race)return;if(S.race.lap!==volta){volta=S.race.lap;inicio=Date.now()}
-const L=path.getTotalLength(),f=S.phase==='race'?(Date.now()-inicio)/1200:0;document.querySelectorAll('.carro').forEach(g=>{const q=path.getPointAtLength((((f-Math.min(.9,g.dataset.g/25))%1+1)%1)*L);g.setAttribute('transform',`translate(${q.x} ${q.y})`)})},80);
+const L=path.getTotalLength(),f=S.phase==='race'?(Date.now()-inicio)/1200:0,ponto=v=>path.getPointAtLength(((v%1+1)%1)*L),rumo=v=>{const a=ponto(v),z=ponto(v+3/L);return Math.atan2(z.y-a.y,z.x-a.x)};
+const l=document.getElementById('linha'),z=ponto(0);l?.setAttribute('transform',`translate(${z.x} ${z.y}) rotate(${rumo(0)*180/Math.PI})`);
+document.querySelectorAll('.carro').forEach(g=>{const v=f-Math.min(.9,g.dataset.g/25),q=ponto(v),r=rumo(v),o=+g.dataset.faixa,x=q.x-Math.sin(r)*o,y=q.y+Math.cos(r)*o;g.setAttribute('transform',`translate(${x} ${y})`);[...g.children].forEach(e=>{if(!e.classList.contains('num'))e.setAttribute('transform',`rotate(${r*180/Math.PI})`)})})},80);
 // Hall da fama compartilhado (Supabase). Só o anfitrião grava, e só campeões humanos.
 const API='https://xqpspqqxzxvspdvctfdb.supabase.co/rest/v1/hall_of_fame',KEY='sb_publishable_wE92B4Lziv9IAlJWKNTz0Q_o4NCwO0M';
 let lista=null,erro=false,enviado='';
