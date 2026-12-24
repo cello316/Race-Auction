@@ -1,0 +1,5 @@
+{
+  "name": "race-auction",
+  "private": true,
+  "scripts": { "test": "node --test", "dev": "npx serve@14.2.4 public" }
+}

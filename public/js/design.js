@@ -1,0 +1,44 @@
+// Identidade "transmissão de TV": camada visual sobre as telas do jogo.
+(()=>{
+const css=`:root,:root[data-theme]{--bg:#0b0f17;--card:#151c29;--ink:#f4f6fa;--mut:#8d9ab0;--acc:#e10600;--yel:#ffd100;color-scheme:dark}
+body{background:var(--bg) repeating-linear-gradient(115deg,transparent 0 38px,#ffffff05 38px 40px)}main{padding:12px 12px 96px}
+h1{font-style:italic;text-transform:uppercase;font-size:3.4rem;border:0;border-bottom:6px solid var(--acc)}h2,.big{font-style:italic;text-transform:uppercase}
+section{border-top:3px solid var(--acc);border-radius:0 14px 0 0}button{min-height:44px;text-transform:uppercase;font-family:'Saira Condensed',sans-serif;font-size:1.05rem}
+button.on,button.go{background:var(--yel);color:#0b0f17}
+.bug{display:flex;justify-content:space-between;align-items:center;gap:8px;font:800 1rem 'Saira Condensed',sans-serif;text-transform:uppercase}.bug b{background:var(--acc);color:#fff;padding:2px 10px;transform:skew(-10deg)}
+.carta{background:linear-gradient(150deg,var(--acc) -30%,var(--card) 45%);border:1px solid #ffffff22;border-radius:4px 22px;padding:14px;margin:10px 0;position:relative;overflow:hidden}
+.carta i{font:800 4.2rem/1 'Saira Condensed',sans-serif;display:block}.carta strong{font:800 2rem/1.05 'Saira Condensed',sans-serif;text-transform:uppercase;display:block}.carta small{color:var(--ink);text-transform:uppercase;letter-spacing:.08em}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px}.grade .carta{margin:0;padding:10px}.grade i{font-size:2.4rem}.grade strong{font-size:1.15rem}.vaga{opacity:.45;border-style:dashed}
+.lance{position:sticky;bottom:64px;background:var(--card);padding:8px;border-top:3px solid var(--yel);z-index:2}.lance button{width:23%;margin-right:1%}
+svg.pista{width:100%;background:var(--card);border-radius:14px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#000;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:3}nav button{flex:1;margin:0 3px}
+td{border-bottom:1px solid #ffffff14}`;
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:css}));
+const COR={f1:'#e10600',old:'#b8860b',wec:'#0a58ff',imsa:'#0091da',gt:'#00a36c',gtd:'#1f7ae0',gtwc:'#c4a000',igtc:'#8b2fc9',dtm:'#e85d04',indy:'#2457d6',stock:'#009b3a',fe:'#00b8d4',nas:'#d90429'};
+const TIPO={d:'Piloto',c:'Carro',h:'Chefe',p:'Equipe de pit'};
+const carta=(label,x)=>x?`<div class="carta"><i>${+x.r}</i><strong>${esc(x.n)}</strong><small>${esc(label)}${x.pr!=null?', $'+ +x.pr:''}</small></div>`:`<div class="carta vaga"><i>?</i><strong>Vaga</strong><small>${esc(label)}</small></div>`;
+const torre=()=>`<section><table>${S.players.map(p=>`<tr><td>${tag(p)}</td><td>${slots().filter(s=>p.team[s.k]).length}/${slots().length}</td><td>$${+p.money}</td></tr>`).join('')}</table></section>`;
+Telas.auction=()=>{const p=P1(me),it=S.item,passed=S.passed.includes(me),can=p&&!p.team[it.k]&&!passed;
+return`<div class="bug"><b>Leilão ao vivo</b><span>Lote ${S.i+1}/${+S.total}</span></div><div class="lights">${'<i></i>'.repeat(5)}</div>${carta(TIPO[it.k[0]]||it.l,it)}
+<div class="lance"><div class="big">${S.by?'$'+ +S.high+' <small>'+esc(P1(S.by).name)+'</small>':'Sem lances'}</div>${[1,5,10].map(v=>`<button class="go" data-a="bid" data-v="${v}" ${can&&S.high+v<=top_(p)?'':'disabled'}>$${S.high+v}</button>`).join('')}<button data-a="pass" ${can&&S.by!==me?'':'disabled'}>${passed?'Passou':'Passar'}</button><br><small>Seu caixa: $${p?+p.money:0}. ${esc(S.last)}</small></div>${torre()}`};
+const top_=p=>limite(p);
+const garagem=()=>{const p=P1(me);if(!p)return'<p>Você ainda não está na sala.</p>';return`<div class="bug"><b>Minha garagem</b><span>$${+p.money}</span></div><h2>${tag(p)}</h2><div class="grade">${slots().map(s=>carta(s.l,p.team[s.k])).join('')}</div>`};
+// Mapa da pista (traçado ilustrativo)
+const TRACOS={O:'M90 30H270A70 70 0 0 1 270 170H90A70 70 0 0 1 90 30Z',P:'M30 160L60 40Q80 20 110 40L190 90L300 30Q340 30 330 70L280 120L330 150Q330 180 290 175L60 180Q30 180 30 160Z',T:'M40 150Q20 110 60 100L110 95Q130 60 90 50Q80 20 130 25L220 35Q250 80 200 90Q180 130 240 120L310 60Q345 70 330 120L290 175L80 180Z',S:'M30 40H150V90H220V30H330V110H270V170H140V130H80V175H30Z'};
+const sim=Telas.sim;Telas.sim=()=>{const h=sim(),R=S.race;if(S.phase==='grid'||!R)return h;
+const mapa=`<svg class="pista" viewBox="0 0 360 200" role="img" aria-label="Posições na pista"><path id="traco" d="${TRACOS[R.y]||TRACOS.T}" fill="none" stroke="#3a465c" stroke-width="14" stroke-linejoin="round"/>${R.cars.map((c,i)=>c.out?'':`<g class="carro" data-g="${+(c.t-R.cars[0].t)}"><circle r="8" fill="${hex(P1(c.id).color)}" stroke="${c.id===me?'#ffd100':'#000'}" stroke-width="2"/><text text-anchor="middle" y="3" font-size="9" fill="#fff">${i+1}</text></g>`).reverse().join('')}</svg>`;
+return h.replace('<section>',mapa+'<section>')};
+let volta=-1,inicio=0;setInterval(()=>{const path=document.getElementById('traco');if(!path||!S?.race)return;if(S.race.lap!==volta){volta=S.race.lap;inicio=Date.now()}
+const L=path.getTotalLength(),f=S.phase==='race'?(Date.now()-inicio)/1200:0;document.querySelectorAll('.carro').forEach(g=>{const q=path.getPointAtLength((((f-Math.min(.9,g.dataset.g/25))%1+1)%1)*L);g.setAttribute('transform',`translate(${q.x} ${q.y})`)})},80);
+// Hall da fama (neste aparelho)
+const hall=()=>{try{return JSON.parse(localStorage['ra-hall'])||[]}catch(e){return[]}};
+function registrar(){const id=room+JSON.stringify(S.players.map(p=>[p.pts,p.team.d0?.n])),h=hall();if(h.some(x=>x.id===id))return;h.unshift({id,c:S.champion,cls:S.cls,dia:new Date().toLocaleDateString('pt-BR'),deal:S.deal});try{localStorage['ra-hall']=JSON.stringify(h.slice(0,50))}catch(e){}}
+const fama=()=>{const h=hall(),n={};h.forEach(x=>n[x.c]=(n[x.c]||0)+1);return`<div class="bug"><b>Hall da fama</b></div>${h.length?`<section><h2>Títulos</h2><table>${Object.entries(n).sort((a,b)=>b[1]-a[1]).map(([c,q])=>`<tr><td>${esc(c)}</td><td>${q}</td></tr>`).join('')}</table></section><section><h2>Histórico</h2><table>${h.map(x=>`<tr><td>${esc(x.c)}<br><small>${esc(x.cls)}. Pechincha: ${esc(x.deal)}</small></td><td>${esc(x.dia)}</td></tr>`).join('')}</table></section>`:'<p>Nenhum campeão ainda. Termine um campeonato para aparecer aqui.</p>'}`};
+let aba='';const desenhar=draw;draw=()=>{desenhar();
+document.documentElement.style.setProperty('--acc',COR[Engine.kindOf((S||D).cls)]||'#e10600');
+if(S?.phase==='end')registrar();
+if(aba==='fama')$.innerHTML=fama();else if(aba==='garagem'&&S)$.innerHTML=garagem();
+const b=(k,l)=>`<button data-aba="${k}" class="${aba===k?'on':''}">${l}</button>`;
+$.insertAdjacentHTML('beforeend',`<nav>${b('',S?'Ao vivo':'Início')}${S?b('garagem','Garagem'):''}${b('fama','Hall da fama')}</nav>`)};
+const clicar=$.onclick;$.onclick=e=>{const k=e.target.dataset.aba;if(k!==undefined){aba=k;return draw()}if(e.target.dataset.a){aba='';clicar(e)}};
+draw()})();
