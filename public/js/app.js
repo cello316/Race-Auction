@@ -9,7 +9,7 @@ if(S.line>0)o.push({k:'c',l:'Carro',p:c.c,g:'c'});if(S.line>1)o.push({k:'h',l:'C
 function start(){const n=S.players.length,pool={};H.lots=[];H.rest={};for(const p of S.players){p.money=100;p.team={};p.pts=0}
 for(const s of slots()){if(!pool[s.g]){let a=s.g==='p'?P(C[S.cls].e||C[S.cls].c).map(x=>({n:C[S.cls].e?x.n:'Pit '+x.n,r:x.r})):P(s.p);const need=n*slots().filter(x=>x.g===s.g).length;for(let i=1;a.length<need;i++)a.push({n:'Reserva '+i,r:70});pool[s.g]=mix(a)}
 H.rest[s.k]=pool[s.g];for(let i=0;i<n;i++)H.lots.push({k:s.k,l:s.l,...pool[s.g].pop()})}
-H.lots=mix(H.lots);Object.assign(S,{phase:'auction',i:-1,total:H.lots.length,last:'',race_n:0,alive:null,nx:[],bal:{},race:null});next()}
+H.lots=mix(H.lots);Object.assign(S,{sold:null,phase:'auction',i:-1,total:H.lots.length,last:'',race_n:0,alive:null,nx:[],bal:{},race:null});next()}
 const limite=p=>Math.min(p.money,S.cap||999);
 function next(){S.i++;const it=H.lots[S.i];if(!it||S.players.every(p=>slots().every(s=>p.team[s.k])))return fill();
 if(S.players.every(p=>p.team[it.k])){H.rest[it.k].push(it);return next()}
@@ -18,7 +18,7 @@ H.bots=S.players.filter(p=>p.bot).map(p=>({id:p.id,max:Math.min(limite(p),Math.r
 function bid(id,v){const p=P1(id);if(S.phase!=='auction'||!p||S.passed.includes(id)||p.team[S.item.k]||!Number.isInteger(v)||v<=S.high||v>limite(p))return;S.high=v;S.by=id;end=Math.max(end,Date.now()+4000);sync()}
 function pass(id){const p=P1(id);if(S.phase!=='auction'||!p||id===S.by||S.passed.includes(id))return;S.passed.push(id);
 if(S.players.every(q=>q.id===S.by||q.team[S.item.k]||limite(q)<=S.high||S.passed.includes(q.id)||(q.bot&&H.bots.find(b=>b.id===q.id).max<=S.high)))return sell();sync()}
-function sell(){const p=P1(S.by),it=S.item;if(p){p.team[it.k]={...it,pr:S.high};p.money-=S.high;S.last=p.name+' levou '+it.n+' por $'+S.high}else{H.rest[it.k].push(it);S.last=it.n+' ficou sem lance'}next()}
+function sell(){const p=P1(S.by),it=S.item;if(p){p.team[it.k]={...it,pr:S.high};p.money-=S.high;S.sold={i:S.i,n:it.n,by:p.id,v:S.high};S.last=p.name+' levou '+it.n+' por $'+S.high}else{H.rest[it.k].push(it);S.last=it.n+' ficou sem lance'}next()}
 function fill(){for(const p of S.players)for(const s of slots())if(!p.team[s.k]){const a=H.rest[s.k];p.team[s.k]=a.splice(Math.floor(rnd()*a.length),1)[0]||{n:'Reserva',r:70}}S.phase='grid';sync()}
 const CFG={cls:['Classe',Object.keys(C).map(k=>[k,k])],line:['Elenco',[[2,'Pilotos, carro, chefe e pit'],[1,'Pilotos e carro'],[0,'Só pilotos']]],cars:['Carros por equipe (corridas em dupla ou trio: sempre 1)',[[2,'2 carros'],[1,'1 carro']]],fmt:['Formato',[['both','Campeonato + mata-mata'],['pts','Campeonato'],['ko','Mata-mata']]],rounds:['Etapas',[[16,16],[10,10],[5,5]]],clock:['Segundos por lote',[[10,10],[15,15],[20,20]]],cap:['Teto por lote',[[0,'Sem teto'],[40,'$40'],[60,'$60']]],bots:['Bots',[...Array(16).keys()].map(i=>[i,i])]};
 const table=()=>`<section><b>Classificação do campeonato</b><table>${[...S.players].sort((a,b)=>b.pts-a.pts).map((x,i)=>`<tr><td>${i+1}º ${esc(x.name)}</td><td>${+x.pts}</td></tr>`).join('')}</table></section>`;
