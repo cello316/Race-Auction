@@ -23,3 +23,16 @@ if(a==='limpar'){history.replaceState(null,'',location.pathname);return draw()}
 if(a==='convite'){const url=location.origin+location.pathname+'#'+room;try{if(navigator.share)await navigator.share({title:'Race Auction',text:'Entra no meu leilão!',url});else{await navigator.clipboard.writeText(url);msg='Link copiado!';draw()}}catch(x){if(x.name!=='AbortError'){msg='Copie o link: '+url;draw()}}return}
 return clicar(e)};
 addEventListener('hashchange',draw);draw()})();
+
+// Calendário variado: sorteia só pistas com traçado real. "Tradicional" mantém o calendário fixo.
+(()=>{
+CFG.var=['Calendário',[[1,'Variado (mapas reais)'],[0,'Tradicional']]];D.var=1;
+function acervo(){const vistas=new Set(),out=[];for(const cal of Object.values(CAL))for(const item of cal.split(',')){const w=item.split(' '),p=+w.pop(),y=w.pop(),n=w.join(' '),k=n+'|'+y,mapa=k in PISTAS?PISTAS[k]:PISTAS[n];
+if(mapa&&!vistas.has(mapa)){vistas.add(mapa);out.push({n,y,p})}}return out}
+// Só Nascar e Indy correm em ovais; a Nascar recebe todos os ovais disponíveis.
+function sortear(k,total){const a=acervo(),ovais=mix(a.filter(t=>t.y==='O')),mistos=mix(a.filter(t=>t.y!=='O'));
+const q=k==='nas'?Math.min(ovais.length,Math.ceil(total*.7)):k==='indy'?Math.min(ovais.length,Math.round(total*.3)):0;
+return mix([...ovais.slice(0,q),...mistos.slice(0,total-q)])}
+const largar=start;start=()=>{largar();S.cal=S.var?sortear(Conector.kind(),S.rounds):null;sync()};
+const fixa=Conector.track.bind(Conector);Conector.track=()=>S.cal?.length?S.cal[S.race_n%S.cal.length]:fixa();
+draw()})();
