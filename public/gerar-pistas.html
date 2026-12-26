@@ -5,8 +5,8 @@
 <title>Gerar pistas</title>
 <style>body{font:16px sans-serif;background:#0b0f17;color:#f4f6fa;max-width:900px;margin:auto;padding:16px}button{font:inherit;padding:10px 16px;margin:4px}section{border-top:1px solid #333;padding:8px 0}label{display:inline-block;margin:4px;border:2px solid #333;border-radius:8px;padding:4px;text-align:center}label:has(:checked){border-color:#ffd100}svg{width:220px;display:block}</style>
 <h1>Gerar pistas que faltam</h1>
-<p>1. Toque em Buscar e espere. 2. Em cada pista, marque o desenho certo (ou deixe “nenhum”). 3. Baixe o <b>tracks.js</b>.</p>
-<button id="ir">Buscar</button><button id="baixar">Baixar tracks.js</button><p id="status"></p><main></main>
+<ol><li>Toque em <b>Copiar consulta</b>.</li><li>Abra o <a href="https://overpass-turbo.eu" target="_blank" rel="noopener" style="color:#ffd100">overpass-turbo.eu</a>, apague o texto da esquerda, cole e clique em <b>Executar</b> (Run).</li><li>Se avisar que há muitos dados, escolha continuar. Depois: <b>Exportar</b> (Export) → <b>raw OSM data</b> → download.</li><li>Carregue o arquivo aqui, marque os desenhos certos e baixe o <b>tracks.js</b>.</li></ol>
+<button id="copiar">Copiar consulta</button> <label>Arquivo exportado: <input type="file" id="arq" accept=".json,application/json"></label><br><textarea id="q" readonly rows="4" style="width:100%"></textarea><button id="baixar">Baixar tracks.js</button><p id="status"></p><main></main>
 <script src="js/tracks.js"></script>
 <script>
 // nome no jogo | latitude | longitude | comprimento aproximado em metros
@@ -65,14 +65,20 @@ for(const j of junta){passos=0;busca(j,j,[j],0,new Set([j]))}
 return achadas.sort((a,b)=>Math.abs(a.d-L)-Math.abs(b.d-L)).slice(0,4).map(a=>({d:a.d,path:desenho(a.c.map(n=>P[n]))}))}
 function desenho(p){const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0,k=Math.min(330/w,170/h),passo=Math.max(1,Math.floor(p.length/200));
 return'M'+p.filter((_,i)=>i%passo===0).map(([x,y])=>Math.round(180+(x-x0-w/2)*k)+' '+Math.round(100+(y-y0-h/2)*k)).join('L')+'Z'}
-const espera=ms=>new Promise(r=>setTimeout(r,ms));
-async function consultar(t){const q=`[out:json][timeout:25];way(around:3500,${t.lat},${t.lon})["highway"="raceway"];(._;>;);out body;`;
-for(let i=0;i<3;i++){const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:new URLSearchParams({data:q})});if(r.ok)return r.json();await espera(8000*(i+1))}throw new Error('servidor ocupado')}
-document.getElementById('ir').onclick=async e=>{e.target.disabled=true;M.innerHTML='';let i=0;
-for(const t of LISTA){st.textContent=`Buscando ${t.n} (${++i} de ${LISTA.length})…`;const s=document.createElement('section');s.innerHTML=`<h3>${t.n}</h3>`;M.append(s);
-try{const v=voltas(await consultar(t),t.L);opcoes[t.n]=v;s.innerHTML+=v.length?v.map((o,k)=>`<label><svg viewBox="0 0 360 200"><path d="${o.path}" fill="none" stroke="#c9d2e3" stroke-width="4"/></svg><input type="radio" name="${t.n}" value="${k}"> ${(o.d/1000).toFixed(2)} km (esperado ${(t.L/1000).toFixed(2)})</label>`).join('')+`<label><input type="radio" name="${t.n}" value="" checked> nenhum</label>`:'<p>Não encontrada.</p>'}
-catch(x){s.innerHTML+=`<p>Falhou: ${x.message}</p>`}await espera(2000)}
-st.textContent='Pronto. Marque os desenhos certos e baixe o arquivo.';e.target.disabled=false};
+// Uma consulta só, com todas as pistas.
+const consulta=`[out:json][timeout:180];\n(\n${LISTA.filter((t,i)=>LISTA.findIndex(u=>u.lat===t.lat&&u.lon===t.lon)===i).map(t=>`way(around:3500,${t.lat},${t.lon})["highway"="raceway"];`).join('\n')}\n);\n(._;>;);\nout body;`;
+document.getElementById('q').value=consulta;
+document.getElementById('copiar').onclick=async()=>{const q=document.getElementById('q');q.select();try{await navigator.clipboard.writeText(consulta);st.textContent='Consulta copiada.'}catch(x){st.textContent='Copie o texto selecionado.'}};
+// Separa do arquivo os trechos a até 4 km de cada pista.
+function recorte(json,t){const perto=new Set(json.elements.filter(e=>e.type==='node'&&Math.hypot((e.lat-t.lat)*110540,(e.lon-t.lon)*111320*Math.cos(t.lat*Math.PI/180))<5000).map(e=>e.id));
+const ways=json.elements.filter(e=>e.type==='way'&&e.nodes.some(n=>perto.has(n))),usa=new Set(ways.flatMap(w=>w.nodes));
+return{elements:[...json.elements.filter(e=>e.type==='node'&&usa.has(e.id)),...ways]}}
+document.getElementById('arq').onchange=async e=>{M.innerHTML='';let json;
+try{json=JSON.parse(await e.target.files[0].text());if(!json.elements?.length)throw 0}catch(x){st.textContent='Arquivo sem dados. Exporte como “raw OSM data”, depois de executar a consulta.';return}
+let achadas=0,i=0;for(const t of LISTA){st.textContent=`Montando ${t.n} (${++i} de ${LISTA.length})…`;await new Promise(r=>setTimeout(r,20));
+const s=document.createElement('section');s.innerHTML=`<h3>${t.n}</h3>`;M.append(s);const v=voltas(recorte(json,t),t.L);opcoes[t.n]=v;if(v.length)achadas++;
+s.innerHTML+=v.length?v.map((o,k)=>`<label><svg viewBox="0 0 360 200"><path d="${o.path}" fill="none" stroke="#c9d2e3" stroke-width="4"/></svg><input type="radio" name="${t.n}" value="${k}"> ${(o.d/1000).toFixed(2)} km (esperado ${(t.L/1000).toFixed(2)})</label>`).join('')+`<label><input type="radio" name="${t.n}" value="" checked> nenhum</label>`:'<p>Não encontrada.</p>'}
+st.textContent=`${achadas} de ${LISTA.length} pistas com desenho. Marque os certos e baixe o arquivo.`};
 document.getElementById('baixar').onclick=()=>{const novas={};for(const r of document.querySelectorAll('input:checked'))if(r.value!=='')novas[r.name]=opcoes[r.name][r.value].path;
 const n=Object.keys(novas).length;if(!n){st.textContent='Marque pelo menos um desenho.';return}
 const txt='// Traçados reais simplificados.\n// Fontes: github.com/bacinger/f1-circuits (MIT, Tomislav Bacinger), github.com/TUMFTM/racetrack-database (LGPL-3.0),\n// github.com/chendo/opentrackdata (ODbL 1.0) e OpenStreetMap (ODbL 1.0, © colaboradores do OpenStreetMap).\nglobalThis.PISTAS='+JSON.stringify({...globalThis.PISTAS,...novas})+';\n';
