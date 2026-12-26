@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gerar pistas</title>
+<style>body{font:16px sans-serif;background:#0b0f17;color:#f4f6fa;max-width:900px;margin:auto;padding:16px}button{font:inherit;padding:10px 16px;margin:4px}section{border-top:1px solid #333;padding:8px 0}label{display:inline-block;margin:4px;border:2px solid #333;border-radius:8px;padding:4px;text-align:center}label:has(:checked){border-color:#ffd100}svg{width:220px;display:block}</style>
+<h1>Gerar pistas que faltam</h1>
+<p>1. Toque em Buscar e espere. 2. Em cada pista, marque o desenho certo (ou deixe “nenhum”). 3. Baixe o <b>tracks.js</b>.</p>
+<button id="ir">Buscar</button><button id="baixar">Baixar tracks.js</button><p id="status"></p><main></main>
+<script src="js/tracks.js"></script>
+<script>
+// nome no jogo | latitude | longitude | comprimento aproximado em metros
+const LISTA=`Goiânia|-16.721|-49.194|3835
+Velocitta|-22.277|-46.850|3493
+Cascavel|-24.979|-53.387|3058
+Curvelo|-18.756|-44.431|4420
+Londrina|-23.309|-51.170|3055
+Santa Cruz do Sul|-29.718|-52.425|3531
+Tarumã|-30.051|-51.020|3016
+Curitiba|-25.447|-49.193|3695
+Velopark|-29.875|-51.280|2278
+Campo Grande|-20.480|-54.520|3433
+Brasília|-15.773|-47.900|5475
+El Pinar|-34.792|-55.905|3000
+Daytona#O|29.187|-81.071|4023
+Daytona|29.187|-81.071|5730
+Atlanta|33.383|-84.318|2480
+Phoenix|33.375|-112.311|1645
+Las Vegas#O|36.272|-115.011|2414
+Bristol|36.516|-82.257|858
+Martinsville|36.634|-79.852|847
+Dover|39.190|-75.530|1609
+Kansas|39.116|-94.831|2414
+Charlotte|35.352|-80.683|2414
+Pocono|41.055|-75.511|4023
+Darlington|34.295|-79.906|2198
+Homestead|25.452|-80.409|2414
+Sonoma|38.161|-122.455|4050
+Gateway|38.650|-90.135|2012
+Iowa|41.678|-93.013|1408
+Milwaukee|43.020|-88.011|1633
+Nashville|36.046|-86.409|2141
+Portland|45.597|-122.694|3166
+VIR|36.566|-79.207|5263
+Lime Rock|41.928|-73.381|2462
+Thermal|33.600|-116.160|4900
+Zolder|50.990|5.257|4011
+Jarama|40.617|-3.585|3850
+Lausitzring|51.533|13.928|3478
+Dubai|25.050|55.236|5390`.split('\n').map(l=>{const[n,lat,lon,L]=l.split('|');return{n:n.replace('#','|'),lat:+lat,lon:+lon,L:+L}});
+const M=document.querySelector('main'),st=document.getElementById('status'),opcoes={};
+// Monta um grafo com os trechos de pista e procura voltas fechadas com o comprimento esperado.
+function voltas(json,L){
+const P={};for(const e of json.elements)if(e.type==='node')P[e.id]=[e.lon*111320*Math.cos(e.lat*Math.PI/180),-e.lat*110540];
+const G={},liga=(a,b)=>(G[a]??=new Set()).add(b);
+for(const w of json.elements)if(w.type==='way'&&!/pit/i.test((w.tags?.name||'')+(w.tags?.service||'')+(w.tags?.raceway||''))&&w.tags?.area!=='yes')for(let i=1;i<w.nodes.length;i++){liga(w.nodes[i-1],w.nodes[i]);liga(w.nodes[i],w.nodes[i-1])}
+const dist=(a,b)=>Math.hypot(P[a][0]-P[b][0],P[a][1]-P[b][1]);
+const nos=Object.keys(G).map(Number),junta=nos.filter(n=>G[n].size!==2),J=new Set(junta),arestas={},vistos=new Set();
+const andar=(de,prox)=>{const c=[de,prox];while(!J.has(c.at(-1))&&c.at(-1)!==de){const v=[...G[c.at(-1)]].find(x=>x!==c.at(-2));if(v===undefined)break;c.push(v)}let d=0;for(let i=1;i<c.length;i++){d+=dist(c[i-1],c[i]);vistos.add(c[i])}return{c,d}};
+for(const j of junta)for(const v of G[j])(arestas[j]??=[]).push(andar(j,v));
+const achadas=[],serve=(c,d)=>{if(d>L*.82&&d<L*1.18&&!achadas.some(a=>Math.abs(a.d-d)<5))achadas.push({c,d})};
+for(const n of nos)if(!J.has(n)&&!vistos.has(n)){vistos.add(n);const a=andar(n,[...G[n]][0]);if(a.c.at(-1)===n)serve(a.c,a.d)}
+let passos=0;const busca=(ini,no,caminho,d,usados)=>{for(const a of arestas[no]||[]){if(++passos>4e5)return;const fim=a.c.at(-1),t=d+a.d;if(t>L*1.18)continue;if(fim===ini){if(a.c.length>2||caminho.length>a.c.length)serve([...caminho,...a.c.slice(1)],t)}else if(!usados.has(fim)&&fim>ini){usados.add(fim);busca(ini,fim,[...caminho,...a.c.slice(1)],t,usados);usados.delete(fim)}}};
+for(const j of junta){passos=0;busca(j,j,[j],0,new Set([j]))}
+return achadas.sort((a,b)=>Math.abs(a.d-L)-Math.abs(b.d-L)).slice(0,4).map(a=>({d:a.d,path:desenho(a.c.map(n=>P[n]))}))}
+function desenho(p){const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0,k=Math.min(330/w,170/h),passo=Math.max(1,Math.floor(p.length/200));
+return'M'+p.filter((_,i)=>i%passo===0).map(([x,y])=>Math.round(180+(x-x0-w/2)*k)+' '+Math.round(100+(y-y0-h/2)*k)).join('L')+'Z'}
+const espera=ms=>new Promise(r=>setTimeout(r,ms));
+async function consultar(t){const q=`[out:json][timeout:25];way(around:3500,${t.lat},${t.lon})["highway"="raceway"];(._;>;);out body;`;
+for(let i=0;i<3;i++){const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:new URLSearchParams({data:q})});if(r.ok)return r.json();await espera(8000*(i+1))}throw new Error('servidor ocupado')}
+document.getElementById('ir').onclick=async e=>{e.target.disabled=true;M.innerHTML='';let i=0;
+for(const t of LISTA){st.textContent=`Buscando ${t.n} (${++i} de ${LISTA.length})…`;const s=document.createElement('section');s.innerHTML=`<h3>${t.n}</h3>`;M.append(s);
+try{const v=voltas(await consultar(t),t.L);opcoes[t.n]=v;s.innerHTML+=v.length?v.map((o,k)=>`<label><svg viewBox="0 0 360 200"><path d="${o.path}" fill="none" stroke="#c9d2e3" stroke-width="4"/></svg><input type="radio" name="${t.n}" value="${k}"> ${(o.d/1000).toFixed(2)} km (esperado ${(t.L/1000).toFixed(2)})</label>`).join('')+`<label><input type="radio" name="${t.n}" value="" checked> nenhum</label>`:'<p>Não encontrada.</p>'}
+catch(x){s.innerHTML+=`<p>Falhou: ${x.message}</p>`}await espera(2000)}
+st.textContent='Pronto. Marque os desenhos certos e baixe o arquivo.';e.target.disabled=false};
+document.getElementById('baixar').onclick=()=>{const novas={};for(const r of document.querySelectorAll('input:checked'))if(r.value!=='')novas[r.name]=opcoes[r.name][r.value].path;
+const n=Object.keys(novas).length;if(!n){st.textContent='Marque pelo menos um desenho.';return}
+const txt='// Traçados reais simplificados.\n// Fontes: github.com/bacinger/f1-circuits (MIT, Tomislav Bacinger), github.com/TUMFTM/racetrack-database (LGPL-3.0),\n// github.com/chendo/opentrackdata (ODbL 1.0) e OpenStreetMap (ODbL 1.0, © colaboradores do OpenStreetMap).\nglobalThis.PISTAS='+JSON.stringify({...globalThis.PISTAS,...novas})+';\n';
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/javascript'}));a.download='tracks.js';a.click();st.textContent=`tracks.js baixado com ${n} pistas novas.`};
+</script>

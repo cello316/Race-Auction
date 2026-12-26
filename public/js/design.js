@@ -36,7 +36,7 @@ gt:(c,b)=>rodas(-5,5,3.6)+corpo('M-8-4H5Q9-3 9 0Q9 3 5 4H-8Z',c,b)+'<path d="M-3
 turismo:(c,b)=>rodas(-5,5,3.8)+corpo('M-9-4H7Q9-4 9-2V2Q9 4 7 4H-9Z',c,b)+'<rect x="-4" y="-2.8" width="7" height="5.6" rx="1" fill="#0b0f17"/><rect x="-2.5" y="-2.8" width="3.5" height="5.6" fill="#fff" opacity=".35"/>'};
 const classe=(k,cls)=>k==='old'?'classico':['f1','indy','fe'].includes(k)?'formula':k==='wec'||k==='imsa'?'proto':['gt','gtd','gtwc','dtm','igtc'].includes(k)?'gt':'turismo';
 const sim=Telas.sim;Telas.sim=()=>{const h=sim(),R=S.race;if(S.phase==='grid'||!R)return h;
-const trilho=globalThis.PISTAS?.[R.n]||TRACOS[R.y]||TRACOS.T,real=!!globalThis.PISTAS?.[R.n],tipo=classe(Engine.kindOf(S.cls),S.cls);
+const achado=globalThis.PISTAS?.[R.n+'|'+R.y]||globalThis.PISTAS?.[R.n],trilho=achado||TRACOS[R.y]||TRACOS.T,real=!!achado,tipo=classe(Engine.kindOf(S.cls),S.cls);
 const risco=(cor,larg)=>`<path d="${trilho}" fill="none" stroke="${cor}" stroke-width="${larg}" stroke-linejoin="round" stroke-linecap="round"/>`;
 const mapa=`<svg class="pista" viewBox="-8 -8 376 216" role="img" aria-label="Posições na pista"><title>${esc(R.n)}</title>${risco('#c9d2e3',6)}${risco('#2a3346',4)}<path id="traco" d="${trilho}" fill="none"/><line id="linha" x1="0" y1="-6" x2="0" y2="6" stroke="#ffd100" stroke-width="2.5"/>${R.cars.map((c,i)=>c.out?'':`<g class="carro" data-g="${+(c.t-R.cars[0].t)}" data-faixa="${i%2?2.5:-2.5}">${CARRO[tipo](hex(P1(c.id).color),c.id===me?'#ffd100':'#fff')}<text class="num" y="-7" text-anchor="middle" font-size="7" font-weight="800" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke">${i+1}</text></g>`).reverse().join('')}</svg>${real?'':'<small>Traçado ilustrativo</small>'}`;
 return h.replace('<section>',mapa+'<section>')};
