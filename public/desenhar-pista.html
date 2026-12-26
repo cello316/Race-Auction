@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Desenhar pista</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>body{font:15px sans-serif;background:#0b0f17;color:#f4f6fa;max-width:1000px;margin:auto;padding:12px}button,select,input{font:inherit;padding:8px;margin:3px}#mapa{height:60vh;border-radius:10px;cursor:crosshair}svg{width:280px;background:#151c29;border-radius:10px}</style>
+<h1>Desenhar pista</h1>
+<p>Escolha a pista (★ = falta), toque em <b>Procurar</b> e clique no mapa seguindo o traçado, na ordem da corrida, começando na linha de largada. Não precisa fechar a volta. Depois, <b>Salvar pista</b>. No fim, baixe um único <b>tracks.js</b> com todas.</p>
+<select id="pista"></select><input id="busca" size="30"><button id="procurar">Procurar</button>
+<div id="mapa"></div>
+<button id="desfazer">Desfazer ponto</button><button id="limpar">Limpar</button><label><input type="checkbox" id="suave" checked> Suavizar curvas</label><button id="salvar">Salvar pista</button><button id="baixar">Baixar tracks.js</button>
+<p id="status"></p><svg viewBox="0 0 360 200"><path id="previa" fill="none" stroke="#c9d2e3" stroke-width="4" stroke-linejoin="round"/></svg>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/tracks.js"></script>
+<script>
+const $=id=>document.getElementById(id),st=$('status');
+let salvas={},pts=[];try{salvas=JSON.parse(localStorage['ra-desenhos'])||{}}catch(e){}
+// Pistas dos calendários. Oval com nome repetido em misto ganha a chave "Nome|O".
+const todas={};for(const cal of Object.values(CAL))for(const item of cal.split(',')){const w=item.split(' ');w.pop();const y=w.pop(),n=w.join(' ');(todas[n]??=new Set()).add(y)}
+const chaves=Object.entries(todas).flatMap(([n,t])=>t.has('O')&&(t.size>1||n+'|O' in PISTAS)?[n+'|O',...(t.size>1?[n]:[])]:[n]);
+const tem=k=>salvas[k]||(k in PISTAS?PISTAS[k]:PISTAS[k.split('|')[0]]);
+function lista(){const v=$('pista').value;$('pista').innerHTML=chaves.sort((a,b)=>!!tem(a)-!!tem(b)||a.localeCompare(b)).map(k=>`<option value="${k}">${tem(k)?'':'★ '}${k.replace('|O',' (oval)')}</option>`).join('');if(v)$('pista').value=v}
+const mapa=L.map('mapa').setView([-15,-47],3);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© colaboradores do OpenStreetMap'}).addTo(mapa);
+const linha=L.polyline([],{color:'#e10600',weight:4}).addTo(mapa),marcas=L.layerGroup().addTo(mapa);
+// Curva que passa por todos os pontos (Catmull-Rom fechada).
+function curva(p){if(!$('suave').checked)return p;const r=[],n=p.length;for(let i=0;i<n;i++){const[a,b,c,d]=[-1,0,1,2].map(k=>p[(i+k+n)%n]);for(let t=0;t<1;t+=.25)r.push([0,1].map(j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t*t+(3*b[j]-a[j]-3*c[j]+d[j])*t*t*t)))}return r}
+function caminho(){if(pts.length<4)return'';const m=Math.cos(pts[0].lat*Math.PI/180),p=curva(pts.map(q=>[q.lng*m,-q.lat]));
+const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0,k=Math.min(330/w,170/h);
+return'M'+p.map(([x,y])=>(180+(x-x0-w/2)*k).toFixed(1)+' '+(100+(y-y0-h/2)*k).toFixed(1)).join('L')+'Z'}
+function ver(){linha.setLatLngs(pts.length>2?[...pts,pts[0]]:pts);marcas.clearLayers();pts.forEach((q,i)=>L.circleMarker(q,{radius:i?3:7,color:i?'#000':'#ffd100'}).addTo(marcas));$('previa').setAttribute('d',caminho())}
+mapa.on('click',e=>{pts.push(e.latlng);ver()});
+$('pista').onchange=()=>{$('busca').value=$('pista').value.replace('|O','')+' autódromo';pts=[];ver();st.textContent=''};
+$('procurar').onclick=async()=>{st.textContent='Procurando…';try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent($('busca').value)),[a]=await r.json();if(!a){st.textContent='Não achei. Mude o texto (ex.: nome oficial e cidade) ou arraste o mapa.';return}mapa.setView([+a.lat,+a.lon],15);st.textContent=a.display_name}catch(x){st.textContent='A busca falhou. Arraste o mapa até a pista.'}};
+$('desfazer').onclick=()=>{pts.pop();ver()};$('limpar').onclick=()=>{pts=[];ver()};$('suave').onchange=ver;
+$('salvar').onclick=()=>{const d=caminho();if(!d){st.textContent='Marque pelo menos 4 pontos.';return}salvas[$('pista').value]=d;try{localStorage['ra-desenhos']=JSON.stringify(salvas)}catch(e){}pts=[];ver();const k=$('pista').value;lista();st.textContent=`${k} salva. ${Object.keys(salvas).length} pista(s) desenhada(s) neste navegador.`};
+$('baixar').onclick=()=>{const txt='// Traçados simplificados. Fontes: bacinger/f1-circuits (MIT), TUMFTM/racetrack-database (LGPL-3.0),\n// chendo/opentrackdata (ODbL 1.0) e desenhos sobre o OpenStreetMap (ODbL 1.0, © colaboradores do OpenStreetMap).\nglobalThis.PISTAS='+JSON.stringify({...PISTAS,...salvas})+';\n';
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/javascript'}));a.download='tracks.js';a.click()};
+lista();$('pista').onchange();
+</script>
